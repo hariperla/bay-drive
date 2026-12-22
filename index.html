@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" data-p2p>
+<head>
+<meta charset="utf-8">
+<title>Hari Perla, bay drive</title>
+<meta name="description" content="Hari Perla, Triage Manager for autonomy at Rivian. A self-driving tour through a career in autonomy, powertrain and software.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>document.head.append(Object.assign(document.createElement("link"),{rel:"stylesheet",href:"https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:wght@500;600;700&display=swap"}))</script>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="opening.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.core.min.js" crossorigin><link rel="modulepreload" href="./shared/car-mesh.js"><link rel="modulepreload" href="./shared/car.js"><link rel="modulepreload" href="./shared/kit.js"><link rel="modulepreload" href="./shared/fredoka.js"><link rel="modulepreload" href="world.js"><link rel="modulepreload" href="auto.js">
+</head>
+<body>
+<div id="open" aria-hidden="true"><i class="sun"></i><i class="c"></i><i class="h"></i><i class="f"></i><i class="g"></i><i class="n"></i><i class="r"></i><i class="p"></i><div class="car"><div class="bob"><svg viewBox="0 0 460 190" aria-hidden="true"><path fill="#1d3a30" d="M84 18h206v6H84zM104 24h6v10h-6zM262 24h6v10h-6z"/><rect x="120" y="0" width="74" height="19" rx="9" fill="#c8613f"/><rect x="200" y="3" width="66" height="16" rx="7" fill="#fff3da"/><path fill="#24664b" d="M30 162V94q0-8 4-15l20-37q5-10 17-10h222q11 0 18 9l32 45 84 6q18 2 18 19v51z"/><path fill="#d9ede8" d="M54 84l18-33q4-7 12-7h75v40zM171 44h68v40h-68zM251 44h38q7 0 11 6l24 34h-73z"/><path fill="#1a4b37" d="M30 134h415v28H30zM165 90h3v60h-3zM245 90h3v60h-3z"/><path fill="#24664b" d="M34 128h408v8H34z"/><path fill="#1d3a30" d="M30 150h415v14H30z"/><rect x="180" y="98" width="24" height="6" rx="3" fill="#1a4b37"/><rect x="258" y="98" width="24" height="6" rx="3" fill="#1a4b37"/><rect x="424" y="100" width="21" height="15" rx="6" fill="#fff3c4"/><rect x="29" y="98" width="11" height="26" rx="4" fill="#e2452f"/><path fill="#1c2b26" d="M56 164a52 52 0 0 1 104 0zM312 164a52 52 0 0 1 104 0z"/></svg></div><svg class='w' style='left:13.7%' viewBox='0 0 90 90' aria-hidden='true'><circle cx='45' cy='45' r='45' fill='#1c2b26'/><circle cx='45' cy='45' r='28' fill='#e9e4d4'/><g stroke='#8a9a90' stroke-width='7' stroke-linecap='round'><path d='M45 22v46M25 33.500l40 23M25 56.500l40-23'/></g><circle cx='45' cy='45' r='7' fill='#ffb100'/></svg><svg class='w' style='left:69.3%' viewBox='0 0 90 90' aria-hidden='true'><circle cx='45' cy='45' r='45' fill='#1c2b26'/><circle cx='45' cy='45' r='28' fill='#e9e4d4'/><g stroke='#8a9a90' stroke-width='7' stroke-linecap='round'><path d='M45 22v46M25 33.500l40 23M25 56.500l40-23'/></g><circle cx='45' cy='45' r='7' fill='#ffb100'/></svg></div></div>
+<canvas id="scene" aria-hidden="true"></canvas>
+<header><button id="auto" hidden>Pause</button><button id="menuBtn">Chapters</button></header>
+<main>
+  <section class="hero" data-stop>
+    <h1 aria-label="Hari Charan Perla"><span aria-hidden="true" style="display:contents"><span><b style="--i:0">H</b><b style="--i:1">a</b><b style="--i:2">r</b><b style="--i:3">i</b></span> <span><b style="--i:4">C</b><b style="--i:5">h</b><b style="--i:6">a</b><b style="--i:7">r</b><b style="--i:8">a</b><b style="--i:9">n</b></span> <span><b style="--i:10">P</b><b style="--i:11">e</b><b style="--i:12">r</b><b style="--i:13">l</b><b style="--i:14">a</b></span></span></h1>
+    <p>Triage Manager for autonomy at Rivian. I build the pipelines that find the failure before the driver does.</p>
+    <p class="hint" id="hint">Sit back. It drives itself.</p>
+  </section>
+</main>
+<p id="p2p" aria-hidden="true"><b>Point to Point</b><span></span></p>
+<script type="module" src="main.js"></script>
+</body>
+</html>
