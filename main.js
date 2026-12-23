@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCar, studioLight } from './shared/car.js';
+import { createCar, studioLight } from './car.js';
 import { $, side as sideOf, renderer, sun, loop, flow, menu, clamp, lerp, smootherstep, smoothstep, rad, calm } from './shared/kit.js';
 import { autopilot } from './auto.js';
 import { modeSwitch } from './shared/content.js';
@@ -11,7 +11,7 @@ let r; try { r = renderer($('#scene')); } catch { document.body.className = 'nog
 const paints = `<div class="paints"><span>Car color</span>${PAINTS.map(p => `<button data-paint="${p.hex}" aria-label="${p.name}" aria-pressed="${p.hex === '#2c6048'}" style="--c:${p.hex}"></button>`).join('')}</div>`;
 let car; const dlg = menu({ go: page.go, list: () => page.list, extra: modeSwitch + paints });
 dlg.addEventListener('change', () => { dlg.querySelectorAll('[data-go]').length; const nav = dlg.querySelector('nav'); nav.innerHTML = [{ id: 'top', nav: 'Start' }, ...page.list].map(c => `<button data-go="${c.id}">${c.nav}</button>`).join(''); });
-let hex = '#2c6048'; const setPaint = h => { hex = h; car?.mat.paint.color.set(h); };
+let hex = '#2c6048'; const setPaint = h => { hex = h; car?.setPaint(h); };
 dlg.addEventListener('click', e => { const b = e.target.closest('[data-paint]'); if (b) { setPaint(b.dataset.paint); dlg.querySelectorAll('[data-paint]').forEach(x => x.setAttribute('aria-pressed', x === b)); } });
 
 if (r) {
@@ -21,7 +21,7 @@ if (r) {
   scene.environment = studioLight(r, { room: '#fdf6e2', floor: '#b9cbb6', boxes: [['#ffffff', 7, 0, 7, 0, 9, .1, 4], ['#ffd9b0', 9, 9, 3, 2, .1, 3, 9], ['#dff2ff', 4, -8, 3, -3, .1, 4, 8]] }); scene.environmentIntensity = .62;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 40, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d);float h=n.y;vec3 c=mix(vec3(1.,.90,.68),vec3(1.,.95,.82),smoothstep(-.02,.12,h));c=mix(c,vec3(.89,.95,.90),smoothstep(.1,.32,h));c=mix(c,vec3(.68,.87,.93),smoothstep(.3,.85,h));float s=dot(n,normalize(vec3(.93,.13,.28)));c=mix(c,vec3(1.,.92,.62),smoothstep(.9,1.,s)*.75);c=mix(c,vec3(1.,.985,.88),smoothstep(.9925,.9935,s));gl_FragColor=vec4(c,1.);}` })); scene.add(sky);
   const light = sun(scene, [.55, .8, .5], { color: '#ffe6c8', power: 2.7, size: innerWidth < 700 ? 34 : 46 });
-  const world = build(scene, sky); car = createCar({ paint: hex }); scene.add(car.group); const mover = car.group; mover.rotation.order = 'YZX';
+  const world = build(scene, sky); car = await createCar({ paint: hex }); scene.add(car.group); const mover = car.group; mover.rotation.order = 'YZX';
   view = () => world.signs.visible = page.mode === 'separate'; view();
 
   // camera shots around the car: a = angle from the nose (positive = right), r distance, h height, f = look ahead, up = look height
