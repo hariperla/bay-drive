@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { createCar, studioLight } from './car.js';
-import { $, side as sideOf, renderer, sun, loop, flow, menu, clamp, lerp, smootherstep, smoothstep, rad, calm } from './shared/kit.js';
+import { createCar } from './car.js';
+import { $, side as sideOf, renderer, loop, flow, menu, clamp, lerp, smootherstep, smoothstep, rad, calm } from './shared/kit.js';
 import { autopilot } from './auto.js';
+import { makeSky, makeSun } from './sky.js';
+import { finisher } from './post.js';
 import { modeSwitch } from './shared/content.js';
 
 const PAINTS = [{ name: 'Forest green', hex: '#2c6048' }, { name: 'Adventure yellow', hex: '#ffb100' }, { name: 'Redwood', hex: '#b04a30' }, { name: 'Sage', hex: '#9cc3a0' }, { name: 'Cream', hex: '#fff4e0' }];
@@ -16,12 +18,10 @@ dlg.addEventListener('click', e => { const b = e.target.closest('[data-paint]');
 
 if (r) {
   const { build, at, STOPS, ground, lane, LIGHT } = await import('./world.js');
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, .3, 1400);
-  scene.fog = new THREE.Fog('#eef0d8', 140, 640);
-  scene.environment = studioLight(r, { room: '#fdf6e2', floor: '#b9cbb6', boxes: [['#ffffff', 7, 0, 7, 0, 9, .1, 4], ['#ffd9b0', 9, 9, 3, 2, .1, 3, 9], ['#dff2ff', 4, -8, 3, -3, .1, 4, 8]] }); scene.environmentIntensity = .62;
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 40, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d);float h=n.y;vec3 c=mix(vec3(1.,.90,.68),vec3(1.,.95,.82),smoothstep(-.02,.12,h));c=mix(c,vec3(.89,.95,.90),smoothstep(.1,.32,h));c=mix(c,vec3(.68,.87,.93),smoothstep(.3,.85,h));float s=dot(n,normalize(vec3(.93,.13,.28)));c=mix(c,vec3(1.,.92,.62),smoothstep(.9,1.,s)*.75);c=mix(c,vec3(1.,.985,.88),smoothstep(.9925,.9935,s));gl_FragColor=vec4(c,1.);}` })); scene.add(sky);
-  const light = sun(scene, [.55, .8, .5], { color: '#ffe6c8', power: 2.7, size: innerWidth < 700 ? 34 : 46 });
-  const world = build(scene, sky); car = await createCar({ paint: hex }); scene.add(car.group); const mover = car.group; mover.rotation.order = 'YZX';
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, .3, 2600);
+  scene.fog = new THREE.Fog('#fff', .0016, 1); // near = thickness of the marine layer, see sky.js
+  const sky = makeSky(r, scene), light = makeSun(scene);
+  const world = build(r, scene, sky); car = await createCar({ paint: hex }); scene.add(car.group); const mover = car.group; mover.rotation.order = 'YZX'; const finish = finisher(r, scene, cam, light, world.sea, { car: mover, keep: world.keep }), ahead = new THREE.Vector3();
   view = () => world.signs.visible = page.mode === 'separate'; view();
 
   // camera shots around the car: a = angle from the nose (positive = right), r distance, h height, f = look ahead, up = look height
@@ -34,8 +34,8 @@ if (r) {
   const chip = $('#p2p'), say = $('#p2p span'), touch = matchMedia('(pointer:coarse)').matches;
   // opening flight: high over the bay while the route draws, then down to the car; I = seconds into it
   const FLY = 6.2, HIGH = new THREE.Vector3(), OVER = new THREE.Vector3(), LOW = new THREE.Vector3(), test = new URLSearchParams(location.search); let I = calm || test.has('still') ? FLY : 0, live = false, frames = 0; auto = autopilot();
-  const fly = (dt, t) => { world.cloud.visible = I >= 5; if (I >= FLY) { world.route(1, 0, t); document.body.classList.add('landed'); return; } if (live) I += dt * (scrollY > 30 ? 5 : 1); const tall = innerHeight > innerWidth, k = smootherstep(I, 2.9, FLY), j = 1 - k, a = -.5 + I * .075, R = tall ? 330 : 300; world.route(smoothstep(I, .5, 3.1), 1 - smoothstep(I, 4.6, 5.6), t);
-    LOW.copy(eye); HIGH.set(-50 + Math.sin(-a) * R, tall ? 430 : 270, -130 + Math.cos(a) * R); OVER.set(56, 96, 66); eye.set(0, 0, 0).addScaledVector(HIGH, j * j).addScaledVector(OVER, 2 * j * k).addScaledVector(LOW, k * k); HIGH.set(-50, 0, tall ? -170 : -110); look.lerp(HIGH, 1 - smootherstep(I, 2.7, 5)); cam.position.copy(eye); cam.fov = lerp(tall ? 58 : 50, cam.fov, k); cam.lookAt(look); scene.fog.near = lerp(700, 140, k); scene.fog.far = lerp(2200, 640, k); if (I >= FLY && auto.state === 'off') auto.start(); };
+  const fly = (dt, t) => { if (I >= FLY) { world.route(1, 0, t); document.body.classList.add('landed'); return; } if (live) I += dt * (scrollY > 30 ? 5 : 1); const tall = innerHeight > innerWidth, k = smootherstep(I, 2.9, FLY), j = 1 - k, a = -.5 + I * .075, R = tall ? 330 : 300; world.route(smoothstep(I, .5, 3.1), 1 - smoothstep(I, 4.6, 5.6), t);
+    LOW.copy(eye); HIGH.set(-50 + Math.sin(-a) * R, tall ? 430 : 270, -130 + Math.cos(a) * R); OVER.set(56, 96, 66); eye.set(0, 0, 0).addScaledVector(HIGH, j * j).addScaledVector(OVER, 2 * j * k).addScaledVector(LOW, k * k); HIGH.set(-50, 0, tall ? -170 : -110); look.lerp(HIGH, 1 - smootherstep(I, 2.7, 5)); cam.position.copy(eye); cam.fov = lerp(tall ? 58 : 50, cam.fov, k); cam.lookAt(look); if (I >= FLY && auto.state === 'off') auto.start(); };
   const near = id => Math.abs(STOPS[id] - pos) < 110;
   loop(r, cam, scene, (dt, t) => {
     auto.step(dt);
@@ -49,11 +49,11 @@ if (r) {
     const an = -rad(shot.a), h = q.h; eye.set(Math.cos(h + an) * shot.r, shot.h, -Math.sin(h + an) * shot.r).add(side); eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 1.1, 2.4); look.set(Math.cos(h) * shot.f, shot.up, -Math.sin(h) * shot.f).add(side); cam.position.copy(eye); cam.lookAt(look); cam.fov = shot.v; fly(dt, t);
     // leave room for the text
     const card = f < .5 ? 1 - smoothstep(f, 0, .3) : smoothstep(f, .7, 1), idx = f < .5 ? i : i + 1, dir = idx === 0 ? 0 : sideOf(ids[Math.min(idx, ids.length - 1)]) === 'left' ? 1 : -1, W = innerWidth, H = r.domElement.clientHeight; const wantX = tall ? 0 : dir * card * -.13, wantY = tall ? card * (idx ? .27 : -.1) : idx ? 0 : card * -.1; vx = lerp(vx, wantX, first ? 1 : 1 - Math.exp(-dt * 5)); vy = lerp(vy, wantY, first ? 1 : 1 - Math.exp(-dt * 5)); cam.setViewOffset(W, H, vx * W, vy * H, W, H); cam.updateMatrixWorld(); world.board(cam, f, B === 'year2026');
-    light.follow(side); sky.position.copy(eye); world.step(calm ? dt * .15 : dt, t, near, eye);
+    light.follow(side, ahead.set(Math.cos(h), 0, -Math.sin(h)), first); sky.mesh.position.copy(eye); if (!calm) world.dust(dt, side, h, vel); world.step(calm ? dt * .15 : dt, t, near, eye);
     const under = p2p ? smoothstep(f, .0, .03) * (1 - smoothstep(f, .97, 1)) : smoothstep(f, .02, .1) * (1 - smoothstep(f, .95, 1)); world.drive({ t, first: p2p, f, s, end: i < ids.length - 1 ? STOPS[B] : STOPS[A], go: under, arrive: smoothstep(s, STOPS[B] - 14, STOPS[B] - 3) });
     const step = !p2p || f < .015 || f > .86 ? '' : f < .1 ? 'Destination set' : f < .3 ? 'Waiting at the light' : f < .43 ? 'Green, moving on' : s < 138 ? 'Following the route' : s < 224 ? 'Moving around roadwork' : 'Almost there'; const words = auto.told ? 'You’re driving' : I < 5 && live ? (I < 3.1 ? 'Planning the route' : 'Route ready') : step; if (words && say.textContent !== words) say.textContent = words; chip.classList.toggle('on', !!words); $('#hint').style.opacity = Y > 40 || live && I < FLY ? 0 : 1; first = false;
     // open the 3D view once it has drawn a few frames and the name has landed
     if (!live && ++frames > 3 && (calm || performance.now() > 2600)) { live = true; document.body.classList.add('on'); setTimeout(() => $('#open').remove(), 1500); if (calm) auto.ready(); }
-  });
-  window.__bay = { page, cam, auto, fly: v => { I = v; live = true; document.body.classList.add('on'); }, jump: () => { first = true; } };
+  }, finish.render);
+  window.__bay = { scene, r, page, cam, auto, fly: v => { I = v; live = true; document.body.classList.add('on'); }, jump: () => { first = true; } };
 }

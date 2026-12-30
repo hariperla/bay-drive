@@ -11,21 +11,17 @@ export const $ = s => document.querySelector(s);
 const still = location.search.includes('still');
 
 export function renderer(canvas) {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: still });
-  r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  const r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: still });
+  r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap; // tone mapping happens once, in post.js; shadow softness comes from sky.js
   return r;
 }
-export function sun(scene, dir, { color = '#fff1dc', power = 2.4, size = 9, map = 2048 } = {}) {
-  const l = new THREE.DirectionalLight(color, power), d = new THREE.Vector3(...dir).normalize(); l.castShadow = true; l.shadow.mapSize.set(map, map);
-  Object.assign(l.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 1, far: 220 }); l.shadow.bias = -.0004; l.shadow.normalBias = .03; l.shadow.radius = 5;
-  scene.add(l, l.target); l.follow = p => { l.target.position.copy(p); l.position.copy(p).addScaledVector(d, 100); }; l.follow(new THREE.Vector3()); return l;
-}
 // draws every frame while visible; lowers sharpness if the device can't keep up
-export function loop(r, cam, scene, step) {
-  let dpr = Math.min(devicePixelRatio || 1, innerWidth < 700 ? 1.75 : 2), last = 0, t = 0, slow = 0, n = 0;
+// paint: draws the finished frame; without one the scene goes straight to the screen
+export function loop(r, cam, scene, step, paint = () => r.render(scene, cam)) {
+  let dpr = Math.min(devicePixelRatio || 1, 1.5), last = 0, t = 0, slow = 0, n = 0;
   const size = () => { const w = innerWidth, h = r.domElement.clientHeight || innerHeight; r.setPixelRatio(dpr); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   addEventListener('resize', size); size();
-  const draw = dt => { t += dt; step(dt, t); if (!window.__skip) r.render(scene, cam); };
+  const draw = dt => { t += dt; step(dt, t); if (!window.__skip) paint(dt, t); };
   if (still) { window.__draw = dt => { draw(dt); }; window.__ready = 1; window.__info = r.info; return; }
   const tick = now => { requestAnimationFrame(tick); if (document.hidden) { last = now; return; } const ms = now - last; last = now; draw(Math.min(ms, 50) / 1000); if (++n > 40 && ms < 200) { slow = slow * .95 + ms * .05; if (slow > 27 && dpr > 1) { dpr = Math.max(1, dpr - .25); slow = 16; n = 0; size(); } } };
   requestAnimationFrame(tick);
@@ -70,12 +66,12 @@ export function word(text, size, { depth = .25, flat = false, center = true, cur
 export class Tint {
   constructor() { this.g = []; }
   add(color, geo, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s = 1) {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    const g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); // no texture coordinates: surfaces.js maps merged shapes by world position
     const sc = Array.isArray(s) ? s : [s, s, s];
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(...sc)));
     const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.g.push(g); return this;
   }
-  mesh(o = {}) { const m = new THREE.Mesh(mergeGeometries(this.g), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, ...o })); m.castShadow = m.receiveShadow = true; this.g = []; return m; }
+  mesh(o = {}) { const m = new THREE.Mesh(mergeGeometries(this.g), o.isMaterial ? o : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, ...o })); m.castShadow = m.receiveShadow = true; this.g = []; return m; }
 }
 export const rng = (s = 7) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 export function label(lines, { w = 512, h = 256, bg = '#fff7f2', fg = '#2b2340', big = 120, small = 44 } = {}) { // text painted on a sign
