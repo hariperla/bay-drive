@@ -15,24 +15,18 @@ const own = '#2c6048'; // the paint already in the model
 export async function createCar({ paint = own } = {}) {
   const load = async (src, srgb) => { const t = await new THREE.TextureLoader().loadAsync(src); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const [map, normalMap, mr] = await Promise.all([load(color, true), load(normal), load(rough)]);
-  const mat = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: mr, metalnessMap: mr, roughness: 1, metalness: .35, envMapIntensity: 1.5, side: THREE.DoubleSide }), u = { tint: { value: new THREE.Color(paint) }, swap: { value: 0 } };
+  const mat = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: mr, metalnessMap: mr, roughness: 1, metalness: .35, envMapIntensity: 1.15, side: THREE.DoubleSide }), u = { tint: { value: new THREE.Color(paint) }, swap: { value: 0 } };
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 tint; uniform float swap;\nvoid main() {')
     .replace('#include <map_fragment>', '#include <map_fragment>\nvec3 k = diffuseColor.rgb; float green = smoothstep(.2, .5, (k.g - max(k.r, k.b)) / max(k.g, .002)); diffuseColor.rgb = mix(k * mix(1.15, 1.45, green), tint * clamp(k.g / .095, 0., 1.7), green * swap);')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat tail = step(.12, k.r) * smoothstep(.55, .75, (k.r - max(k.g, k.b)) / max(k.r, .002)), head = step(.2, k.r) * (1. - step(.4, k.b / k.r)) * step(.25, k.g / k.r); totalEmissiveRadiance += k * (tail * 1.6 + head * 1.1);'); };
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat tail = step(.12, k.r) * smoothstep(.55, .75, (k.r - max(k.g, k.b)) / max(k.r, .002)), head = step(.2, k.r) * (1. - step(.4, k.b / k.r)) * step(.25, k.g / k.r); totalEmissiveRadiance += k * (tail * 16. + head * 14.);'); };
   const group = new THREE.Group(), body = new THREE.Group(), wheels = []; group.add(body);
   const add = (g, m, to) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
   add(geometry(parts.body), mat, body); const wheel = geometry(parts.w2), black = new THREE.MeshStandardMaterial({ color: '#0d1210', roughness: 1 }), hub = new THREE.CylinderGeometry(.4, .4, .06, 32).rotateX(Math.PI / 2);
   centers.forEach(([x, y, z], i) => { const back = add(hub, black, group); back.position.set(x, y + .02, z - Math.sign(z) * .17); const steer = new THREE.Group(), spin = new THREE.Group(), w = add(wheel, mat, spin); if (z > 0) w.rotation.y = Math.PI; steer.position.set(x, y, z); steer.add(spin); group.add(steer); wheels.push({ steer, spin, front: i < 2 }); });
+  // the car keeps skylight off the road beneath it, so it sits on the ground even in shade: a soft pool, darkest at each tyre
+  const L = 6.4, D = 3.6, under = new THREE.Mesh(new THREE.PlaneGeometry(L, D).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    uniforms: { tyres: { value: centers.map(([x, , z]) => new THREE.Vector2(x, z)) } }, vertexShader: 'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform vec2 tyres[${centers.length}];varying vec2 q;void main(){vec2 d=abs(q)-vec2(1.75,.55);float a=.74*(1.-smoothstep(0.,.95,length(max(d,0.))));for(int i=0;i<${centers.length};i++)a=max(a,.9*(1.-smoothstep(.12,.62,length((q-tyres[i])*vec2(.85,1.25)))));gl_FragColor=vec4(0.,0.,0.,a);}` }));
+  under.position.y = .025; under.renderOrder = 1; group.add(under);
   return { group, body, wheels, radius, setPaint: h => { u.tint.value.set(h); u.swap.value = h === own ? 0 : 1; }, roll: d => wheels.forEach(w => { w.spin.rotation.z -= d / radius; }), steer: a => wheels.forEach(w => { if (w.front) w.steer.rotation.y = a; }) };
-}
-
-// soft studio light for reflections: bright boxes in a tinted room
-export function studioLight(renderer, { room = '#fff1e8', floor = '#f0e2dc', boxes = [['#ffffff', 9, 0, 6, 0, 7, .1, 3], ['#ffe9d6', 5, 7, 3, 3, .1, 4, 6], ['#e6dcff', 5, -7, 3, -3, .1, 4, 6], ['#ffffff', 4, 0, 3, 8, 8, 2, .1]] } = {}) {
-  const s = new THREE.Scene(), b = new THREE.BoxGeometry();
-  const wall = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true }));
-  const n = wall.geometry.attributes.position, col = [], A = new THREE.Color(floor), B = new THREE.Color(room), t = new THREE.Color();
-  for (let i = 0; i < n.count; i++) { t.copy(A).lerp(B, THREE.MathUtils.smoothstep(n.getY(i), -3, 2)); col.push(t.r, t.g, t.b); }
-  wall.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); s.add(wall);
-  for (const [c, k, x, y, z, w, h, d] of boxes) { const m = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) })); m.position.set(x, y, z); m.scale.set(w, h, d); s.add(m); }
-  const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(s, .03); pm.dispose(); return rt.texture;
 }
